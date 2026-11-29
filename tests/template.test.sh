@@ -27,7 +27,7 @@ print(" ".join(s["key"] for s in load().active({"vo"}) if s.get("profile") == "v
   [monitoring]="beszel beszel-agent wud security-monitor"
   [proxy]="npm"
   [remote]="tailscale"
-  [extras]="filebrowser issue-automator mousehole tor"
+  [extras]="filebrowser issue-automator mousehole subtitle-prewarm tor"
   [transcode]="tdarr"
 )
 # Profile services that talk to trackers or indexers, and the port gluetun publishes for each.

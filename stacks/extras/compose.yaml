@@ -42,6 +42,32 @@ services:
     networks:
       - media
 
+  # Asks Jellyfin, at night, for one embedded subtitle of each movie and episode, so it
+  # extracts them before anyone is waiting: turning on a subtitle no longer stalls the
+  # first playback of a big file. Read-only towards the media: Jellyfin keeps what it
+  # extracts in its App data. Idle until JELLYFIN_API_KEY is set.
+  subtitle-prewarm:
+    build: ./subtitle-prewarm
+    image: media-stack-subtitle-prewarm:local
+    container_name: subtitle-prewarm
+    profiles: [extras]
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:?set TZ in .env}
+      JELLYFIN_URL: ${JELLYFIN_URL:-http://jellyfin:8096}
+      JELLYFIN_API_KEY: ${JELLYFIN_API_KEY:-}
+      SUBTITLE_PREWARM_WINDOW: ${SUBTITLE_PREWARM_WINDOW:-03:00-07:00}
+    healthcheck:
+      # The loop beats every 5 minutes, and before each file it asks about; one
+      # extraction can take up to 35 minutes.
+      test: ["CMD-SHELL", "test -n \"$$(find /tmp/alive -mmin -60 2>/dev/null)\""]
+      interval: 5m
+      timeout: 5s
+      start_period: 1m
+      retries: 1
+    networks:
+      - media
+
   # Keeps MyAnonamouse's record of your seedbox IP up to date. Behind the VPN, so it
   # reports the VPN's IP; its UI is published by gluetun on 5010.
   mousehole:
