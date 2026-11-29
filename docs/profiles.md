@@ -27,7 +27,7 @@ place. Stop its containers with `docker compose --profile <name> down <service>.
 | `monitoring` | beszel, beszel-agent, wud | 8090, 3000 | [below](#monitoring) |
 | `proxy` | npm (Nginx Proxy Manager) | 80, 443, 81 | [below](#proxy) |
 | `remote` | tailscale | — | [below](#remote) |
-| `extras` | issue-automator, mousehole (behind the VPN), tor, filebrowser | 5056, 5010, 8085 | [below](#extras) |
+| `extras` | issue-automator, mousehole (behind the VPN), tor, filebrowser, subtitle-prewarm | 5056, 5010, 8085 | [below](#extras) |
 | `transcode` | tdarr (server only) | 8265, 8266 | [transcode.md](transcode.md) |
 
 Services behind the VPN share gluetun's network: gluetun publishes their ports, other
@@ -269,3 +269,17 @@ Small services the author's Instance uses, turned on together.
 - **File Browser** (`http://<host>:8085`): a web file manager for all of `DATA_ROOT`. On
   first start it prints the admin password in its log (`docker logs filebrowser`). Files
   it creates belong to `PUID:PGID`, like the rest of the library.
+- **subtitle-prewarm**: turning on an embedded subtitle makes Jellyfin read the whole
+  file once to extract every subtitle track, and playback stalls meanwhile (about 40 s
+  for a 9 GB episode). Every night, within `SUBTITLE_PREWARM_WINDOW` (local time,
+  `03:00-07:00` by default), it asks Jellyfin for one embedded text subtitle of each
+  movie and episode, newest first, so that wait happens with nobody watching.
+  1. Create an API key in Jellyfin > Dashboard > API Keys and set it as
+     `JELLYFIN_API_KEY`. Without it the service stays idle.
+  2. It never writes to the media: Jellyfin keeps the extracted files in its App data,
+     so hardlinks and seeding are untouched, and the subtitle list does not change.
+     Jellyfin checks that cache itself, so a replaced file is extracted again.
+  3. It waits while anyone is playing something, and stops starting new files when the
+     window closes; the next night carries on. The first night of a large library can
+     take several nights, as each file is read in full once.
+  4. `docker logs subtitle-prewarm` shows each file it extracted and any failure.

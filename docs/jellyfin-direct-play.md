@@ -200,6 +200,10 @@ En el caso documentado, el cliente repetía peticiones que acababan canceladas s
 datos mientras esperaba la extracción. El vídeo convertido se generaba con margen,
 pero el reproductor no avanzaba.
 
+Con el Perfil `extras`, el servicio `subtitle-prewarm` hace esa extracción de noche
+para toda la Biblioteca, de modo que el Espectador no espera al activar la pista. Ver
+[Perfiles](profiles.md#extras).
+
 Desactivar temporalmente la pista permitió continuar. Al terminar la extracción,
 la misma pista respondió correctamente y pudo reactivarse. Los subtítulos extraídos
 quedaron en los Datos de las apps. Ese hallazgo no explica automáticamente todos

@@ -232,6 +232,27 @@
     "secret": false,
     "wire": true
   },
+  "JELLYFIN_API_KEY": {
+    "scopes": {
+      "instance": {
+        "default": "",
+        "required": false
+      }
+    },
+    "secret": true,
+    "wire": false
+  },
+  "JELLYFIN_URL": {
+    "scopes": {
+      "instance": {
+        "default": "",
+        "required": false,
+        "compose_default": "http://jellyfin:8096"
+      }
+    },
+    "secret": false,
+    "wire": false
+  },
   "MEDIA_NETWORK": {
     "scopes": {
       "instance": {
@@ -603,6 +624,16 @@
         "default": "",
         "required": false,
         "compose_default": "http://sonarr-vo:8990"
+      }
+    },
+    "secret": false,
+    "wire": false
+  },
+  "SUBTITLE_PREWARM_WINDOW": {
+    "scopes": {
+      "instance": {
+        "default": "03:00-07:00",
+        "required": false
       }
     },
     "secret": false,

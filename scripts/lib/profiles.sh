@@ -40,7 +40,7 @@ declare -A PROFILE_HELP=(
   [monitoring]="Beszel, What's Up Docker and Trivy security alerts"
   [proxy]="Nginx Proxy Manager, HTTPS entry point from the internet"
   [remote]="Tailscale"
-  [extras]="issue-automator, mousehole, Tor proxy, File Browser"
+  [extras]="issue-automator, mousehole, Tor proxy, File Browser, subtitle-prewarm"
   [transcode]="Tdarr server, for a Worker to transcode with"
 )
 
