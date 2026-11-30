@@ -6,12 +6,48 @@ export MERGED_TEST_ROOT="$REPO"
 python3 -B - <<'PY'
 import contextlib,copy,fcntl,importlib.util,io,json,os,shutil,subprocess,tempfile,unittest,urllib.request,uuid,textwrap
 from pathlib import Path
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 ROOT=Path(os.environ['MERGED_TEST_ROOT'])
 spec=importlib.util.spec_from_file_location('merged',ROOT/'scripts/merged_updates.py')
 m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
 
 class Planning(unittest.TestCase):
+ def test_failed_candidates_do_not_reenable_each_other(self):
+  with tempfile.TemporaryDirectory() as directory:
+   state = Path(directory)
+   deployment = m.Deployment.__new__(m.Deployment)
+   deployment.appdata = deployment.state = state
+   deployment.installed = state / 'installed.json'
+   deployment.installed.write_text(json.dumps({'release': 'v1.0.0'}))
+   deployment.journal = state / 'pending.json'
+   deployment.host = SimpleNamespace(state=state, pending=state / 'security-pending.json')
+   deployment.git = Mock(return_value='')
+   deployment.manifest = Mock(return_value=True)
+   deployment.configuration_key = Mock(return_value='original')
+   deployment.apply = Mock(side_effect=RuntimeError('deployment failed'))
+   deployment.initialize = Mock(return_value=['v1.0.0', 'v2.0.0', 'v3.0.0'])
+   (state / 'failed-release.json').write_text(json.dumps({
+    'release': 'v2.0.0', 'configuration': 'original',
+   }))
+
+   with self.assertRaises(RuntimeError):
+    deployment.run()
+   deployment.apply.assert_called_once_with('v3.0.0')
+   deployment.apply.reset_mock()
+   deployment.run()
+   deployment.apply.assert_not_called()
+
+   deployment.initialize.return_value.append('v4.0.0')
+   with self.assertRaises(RuntimeError):
+    deployment.run()
+   deployment.apply.assert_called_once_with('v4.0.0')
+   deployment.apply.reset_mock()
+   deployment.configuration_key.return_value = 'changed'
+   with self.assertRaises(RuntimeError):
+    deployment.run()
+   deployment.apply.assert_called_once_with('v2.0.0')
+
  def test_namespaces_follow_the_changed_gateway(self):
   before={'vpn':{'definition':{'image':'a'}},'arr':{'definition':{'network_mode':'service:vpn'}},'jellyfin':{'definition':{'image':'j'}}}
   after=copy.deepcopy(before);after['vpn']['definition']['image']='b'
