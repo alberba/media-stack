@@ -366,13 +366,20 @@ class Deployment:
                     if not dry:
                         failed = self.state / 'failed-release.json'
                         attempted = json.loads(failed.read_text()) if failed.exists() else {}
-                        if attempted.get('release') == tag and attempted.get('configuration') == self.configuration_key():
+                        attempts = attempted.get('attempts', {})
+                        if 'release' in attempted:
+                            attempts.setdefault(attempted['release'], attempted.get('configuration'))
+                        configuration = self.configuration_key()
+                        if attempts.get(tag) == configuration:
                             print(tag + ': previous deployment failed; waiting for a newer release')
                             continue
                         try:
                             self.apply(tag)
                         except Exception:
-                            updater.atomic_json(failed, {'release': tag, 'configuration': self.configuration_key()})
+                            attempts[tag] = configuration
+                            updater.atomic_json(failed, {
+                                'release': tag, 'configuration': configuration, 'attempts': attempts,
+                            })
                             raise
 
     def install(self):
