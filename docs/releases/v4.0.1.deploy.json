@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "approved_merge": true,
+  "source_commit": "e85c4dda8876c7e60f819f07d267a17fadc28405",
+  "roles": [
+    "instance",
+    "apps-server"
+  ]
+}
