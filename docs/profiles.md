@@ -165,6 +165,8 @@ This recovery covers App data, not changes to media files or external systems.
 
 Installed image pins live in `APPDATA_ROOT/security-monitor/images.compose.json`,
 appended to `.env`'s `COMPOSE_FILE`, so subsequent `docker compose up` keeps them.
+Each pin the updater writes records why under `x-security-pin`: the version it replaced,
+the target, the fixed CVEs and when. Compose ignores the field; the hub shows it.
 Pins override bundled Template image versions: review them when upgrading the
 Template or applying a major manually. Update, rollback and manual review outcomes go
 to the updater's journal (`journalctl -u media-stack-security-updates`); a failed

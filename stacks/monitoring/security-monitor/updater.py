@@ -17,6 +17,8 @@ from main import atomic_json
 
 
 TEMPLATE = Path(__file__).resolve().parents[3]
+# Pin entry field with the scanner's reason for the pin.
+PIN_REASON = 'x-security-pin'
 
 
 def project_scope(repo):
@@ -68,6 +70,14 @@ def manual_reason(plan, now=None):
     if not datetime.timedelta(0) <= now - verified <= datetime.timedelta(hours=6):
         return 'stale comparison'
     return None
+
+
+def pin_reason(plan, now=None):
+    """Why a pin exists. Compose ignores `x-` fields; the hub shows this one."""
+    fixed = plan.get('fixed') if isinstance(plan.get('fixed'), dict) else {}
+    now = now or datetime.datetime.now(datetime.timezone.utc)
+    return {'from': plan.get('local_ref'), 'to': plan.get('remote_ref'),
+            'fixed': dict(sorted(fixed.items())[:100]), 'pinned_at': now.isoformat()}
 
 
 class Host:
@@ -260,7 +270,8 @@ class Host:
             transaction['status'] = 'deploying'
             self.save_pending(transaction)
             pins = copy.deepcopy(transaction['before_pins'])
-            pins.setdefault('services', {}).setdefault(service, {})['image'] = candidate
+            entry = pins.setdefault('services', {}).setdefault(service, {})
+            entry.update({'image': candidate, PIN_REASON: pin_reason(plan)})
             atomic_json(self.pins, pins)
             self.compose('up', '-d', '--no-deps', '--no-build', '--pull', 'never', '--force-recreate', service)
             if not self.healthy(service, image['Id']):
@@ -450,6 +461,7 @@ def release_pins(repo):
     for service in removed:
         entry = pins['services'][service]
         entry.pop('image')
+        entry.pop(PIN_REASON, None)
         if not entry:
             del pins['services'][service]
     if removed:
