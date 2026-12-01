@@ -250,6 +250,8 @@ ENTRYPOINT ["/entrypoint.sh"]
 
     def test_healthy_update_survives_another_compose_up(self):
         p = self.candidate('good')
+        p.update(local_ref='example/app:1.0', remote_ref='example/app:1.1',
+                 fixed={'CVE-2026-1': 'HIGH'})
         self.assertIsNone(self.host.eligibility('app',p))
         self.assertIn('actualizada',self.host.apply('app',p))
         self.assertEqual(self.host.container('app')['Image'],p['candidate_id'])
@@ -257,6 +259,9 @@ ENTRYPOINT ["/entrypoint.sh"]
         self.host.compose('up','-d')
         self.assertEqual(self.host.container('app')['Image'],p['candidate_id'])
         self.assertFalse(self.host.pending.exists())
+        reason = json.loads(self.pins.read_text())['services']['app'][updater.PIN_REASON]
+        self.assertEqual((reason['from'], reason['to'], reason['fixed']),
+                         ('example/app:1.0', 'example/app:1.1', {'CVE-2026-1': 'HIGH'}))
 
     def test_installer_pin_order_overrides_relay_and_is_idempotent(self):
         override = self.project/'relay.json'
