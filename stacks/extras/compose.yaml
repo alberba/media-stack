@@ -71,7 +71,7 @@ services:
   # Keeps MyAnonamouse's record of your seedbox IP up to date. Behind the VPN, so it
   # reports the VPN's IP; its UI is published by gluetun on 5010.
   mousehole:
-    image: tmmrtn/mousehole:0.5.0
+    image: tmmrtn/mousehole:0.6.0
     container_name: mousehole
     profiles: [extras]
     restart: unless-stopped
