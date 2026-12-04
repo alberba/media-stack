@@ -1,5 +1,5 @@
 FROM aquasec/trivy:0.77.0 AS scanner
-FROM alpine:3.24
+FROM alpine:3.25
 RUN apk add --no-cache python3 supercronic tzdata ca-certificates
 COPY --from=scanner /usr/local/bin/trivy /usr/local/bin/trivy
 COPY main.py /app/main.py
