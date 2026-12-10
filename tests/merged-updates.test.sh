@@ -4,7 +4,7 @@ set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 export MERGED_TEST_ROOT="$REPO"
 python3 -B - <<'PY'
-import contextlib,copy,fcntl,importlib.util,io,json,os,shutil,subprocess,tempfile,unittest,urllib.request,uuid,textwrap
+import contextlib,copy,fcntl,importlib.util,io,json,os,shutil,subprocess,tempfile,unittest,urllib.error,urllib.request,uuid,textwrap
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
@@ -72,6 +72,25 @@ class Entrypoint(unittest.TestCase):
   self.assertEqual(code,1)
   self.assertIn('Release healthcheck failed: app',err)
   self.assertEqual(self.run_main(ValueError('secret'))[2].count('secret'),0)
+
+class GithubRetry(unittest.TestCase):
+ def http(self,code):
+  return urllib.error.HTTPError('https://api.github.com/x',code,'x',{},None)
+ def reply(self,payload):
+  response=io.BytesIO(json.dumps(payload).encode())
+  return contextlib.closing(response)
+ def fetch(self,*outcomes):
+  with patch.object(m.urllib.request,'urlopen',side_effect=list(outcomes)) as opened,patch.object(m.time,'sleep') as slept:
+   try:return m.fetch_json('https://api.github.com/x'),opened.call_count,slept.call_count
+   except RuntimeError as error:return str(error),opened.call_count,slept.call_count
+ def test_a_transient_server_error_is_retried(self):
+  self.assertEqual(self.fetch(self.http(502),self.reply([1])),([1],2,1))
+ def test_a_network_failure_is_retried_until_it_recovers(self):
+  self.assertEqual(self.fetch(urllib.error.URLError('down'),TimeoutError(),self.reply([2])),([2],3,2))
+ def test_persistent_failure_reports_the_status_after_all_attempts(self):
+  self.assertEqual(self.fetch(self.http(503),self.http(503),self.http(503)),('GitHub API answered HTTP 503 after 3 attempts',3,2))
+ def test_client_errors_fail_at_once_with_their_status(self):
+  self.assertEqual(self.fetch(self.http(403)),('GitHub API answered HTTP 403',1,0))
 
 class Workflow(unittest.TestCase):
  def test_later_main_cannot_use_an_older_ci_success(self):

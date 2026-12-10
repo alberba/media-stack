@@ -15,6 +15,7 @@ import shutil
 import subprocess
 import sys
 import time
+import urllib.error
 import urllib.request
 import uuid
 
@@ -78,6 +79,23 @@ def changed_services(before, after):
         changed = expanded
 
 
+def fetch_json(url, attempts=3, pause=2):
+    """GET JSON, retrying transient GitHub failures (5xx, 429, network) before failing the unit."""
+    for attempt in range(1, attempts + 1):
+        try:
+            with urllib.request.urlopen(url, timeout=30) as response:
+                return json.load(response)
+        except urllib.error.HTTPError as error:
+            if error.code < 500 and error.code != 429:
+                raise RuntimeError(f'GitHub API answered HTTP {error.code}') from None
+            failure = f'GitHub API answered HTTP {error.code}'
+        except (urllib.error.URLError, TimeoutError, ConnectionError) as error:
+            failure = 'GitHub API unreachable: ' + type(error).__name__
+        if attempt == attempts:
+            raise RuntimeError(failure + f' after {attempts} attempts')
+        time.sleep(pause * attempt)
+
+
 class Deployment:
     def __init__(self, root, apps=False):
         self.root = Path(root).resolve()
@@ -138,8 +156,7 @@ class Deployment:
         result = []
         for page in range(1, 100):
             url = f'https://api.github.com/repos/alberba/media-stack/releases?per_page=100&page={page}'
-            with urllib.request.urlopen(url, timeout=30) as response:
-                items = json.load(response)
+            items = fetch_json(url)
             result += stable_releases(items)
             if len(items) < 100:
                 return sorted(set(result), key=version)
