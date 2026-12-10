@@ -437,12 +437,21 @@ def main():
         deployment.run(args.dry_run)
 
 
-if __name__ == '__main__':
-    os.umask(0o077)
+def entrypoint():
     try:
         main()
+    except BlockingIOError:
+        # The security updater or the backup holds a lock: this is overlap, not a failed deployment.
+        print('Merged release deployment skipped: another update or backup is running; retrying next cycle')
+        return 0
     except Exception as error:
         # Docker/Compose responses and settings can contain credentials.
         detail = str(error) if isinstance(error, RuntimeError) else type(error).__name__
         print('Merged release deployment failed: ' + detail + '; recovery state retained', file=sys.stderr)
-        sys.exit(1)
+        return 1
+    return 0
+
+
+if __name__ == '__main__':
+    os.umask(0o077)
+    sys.exit(entrypoint())
