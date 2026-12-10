@@ -58,6 +58,21 @@ class Planning(unittest.TestCase):
  def test_prereleases_and_drafts_are_not_merge_targets(self):
   self.assertEqual(m.stable_releases([{'tag_name':t,'draft':d,'prerelease':p} for t,d,p in [('v2.0.0',False,False),('v1.1.0',False,False),('v3.0.0',True,False),('v3.0.0-rc1',False,True)]]),['v1.1.0','v2.0.0'])
 
+class Entrypoint(unittest.TestCase):
+ def run_main(self,error):
+  out,err=io.StringIO(),io.StringIO()
+  with patch.object(m,'main',side_effect=error),contextlib.redirect_stdout(out),contextlib.redirect_stderr(err):
+   return m.entrypoint(),out.getvalue(),err.getvalue()
+ def test_lock_contention_is_a_skipped_cycle_not_a_failure(self):
+  code,out,err=self.run_main(BlockingIOError())
+  self.assertEqual((code,err),(0,''))
+  self.assertIn('retrying next cycle',out)
+ def test_real_failures_still_fail_the_unit(self):
+  code,out,err=self.run_main(RuntimeError('Release healthcheck failed: app'))
+  self.assertEqual(code,1)
+  self.assertIn('Release healthcheck failed: app',err)
+  self.assertEqual(self.run_main(ValueError('secret'))[2].count('secret'),0)
+
 class Workflow(unittest.TestCase):
  def test_later_main_cannot_use_an_older_ci_success(self):
   source=(ROOT/'.github/workflows/auto-release.yml').read_text()
