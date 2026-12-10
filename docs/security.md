@@ -43,7 +43,9 @@ hay nada abierto a internet. Publícalas por NPM solo si las necesitas sin Tails
 
 En NPM (`http://<host>:81`), un proxy host para cada una:
 
-- `watch.example.com` → `http` `jellyfin` `8096`, con **Websockets support**.
+- `watch.example.com` → `http` `jellyfin` `8096`, con **Websockets support** y, en
+  **Advanced**, `proxy_buffering off;` y `proxy_request_buffering off;` para que el vídeo
+  no se escriba en disco antes de llegar al Espectador.
 - `request.example.com` → `http` `seerr` `5055`.
 
 En Jellyfin, Dashboard > Networking: añade `npm` como proxy conocido.
