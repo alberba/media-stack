@@ -192,6 +192,9 @@ if you publish Radarr, Sonarr, Bazarr or Homarr, follow the
 2. Open the admin UI at `http://<host>:81` and change the default login.
 3. Add two proxy hosts, each with a Let's Encrypt certificate and **Force SSL**:
    - `watch.example.com` → `http` `jellyfin` `8096`, with **Websockets support** on.
+     In its **Advanced** tab, add `proxy_buffering off;` and `proxy_request_buffering off;`.
+     Otherwise NPM writes each video response to disk first, and playback through the
+     domain stalls well below the file's bitrate.
    - `request.example.com` → `http` `seerr` `5055`.
 4. In Jellyfin, Dashboard > Networking: add the proxy as a known proxy (`npm`), so it
    sees Viewers' real IPs.
