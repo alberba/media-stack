@@ -125,7 +125,9 @@ Compatible changes flow from Renovate to the Instance without the Operator
 1. **Renovate** merges minor, patch and digest updates once CI passes. Major
    updates and Tdarr (which must match the Worker's node) stay as PRs.
 2. **Automatic release** (`.github/workflows/auto-release.yml`, daily at 02:00 UTC
-   or on demand) runs `scripts/auto-release.sh` on main once CI is green. It writes
+   or on demand) runs `scripts/auto-release.sh` on main once CI is green. Merges
+   accumulate on main during the day and are cut as a single batched release
+   ([ADR-0008](adr/0008-batched-daily-releases.md)). It writes
    `docs/releases/vX.Y.Z.md` from the history, commits it, tags and publishes the
    release: minor for image bumps, settings or stacks, patch otherwise. It does
    nothing, and the maintainer releases by hand with `scripts/release.sh`, when the
