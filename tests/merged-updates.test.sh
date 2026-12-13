@@ -93,22 +93,22 @@ class GithubRetry(unittest.TestCase):
   self.assertEqual(self.fetch(self.http(403)),('GitHub API answered HTTP 403',1,0))
 
 class Workflow(unittest.TestCase):
- def test_later_main_cannot_use_an_older_ci_success(self):
+ def test_gate_requires_a_green_ci_run_on_this_commit(self):
   source=(ROOT/'.github/workflows/auto-release.yml').read_text()
   gate=source.split('      - name: Require a green CI run on this commit',1)[1].split('        run: |',1)[1].split('      - name:',1)[0]
   gate=textwrap.dedent(gate)
   with tempfile.TemporaryDirectory() as d:
    folder=Path(d)
    (folder/'git').write_text('#!/bin/sh\ncase "$1" in describe) exit 1;; rev-parse) echo "$HEAD_SHA";; esac\n')
-   (folder/'gh').write_text('#!/bin/sh\necho 1\n')
+   (folder/'gh').write_text('#!/bin/sh\necho "$FAKE_COUNT"\n')
    (folder/'git').chmod(0o755);(folder/'gh').chmod(0o755)
-   env=os.environ|{'PATH':d+':'+os.environ['PATH'],'EVENT':'workflow_run','CI_SHA':'a'*40,'HEAD_SHA':'b'*40,'GITHUB_OUTPUT':d+'/output','GITHUB_REPOSITORY':'alberba/media-stack'}
-   subprocess.run(['bash','-e','-c',gate],env=env,check=True,stdout=subprocess.DEVNULL)
-   self.assertIn('ready=false',(folder/'output').read_text())
-   env['CI_SHA']='b'*40
-   (folder/'output').write_text('')
+   env=os.environ|{'PATH':d+':'+os.environ['PATH'],'HEAD_SHA':'b'*40,'FAKE_COUNT':'1','GITHUB_OUTPUT':d+'/output','GITHUB_REPOSITORY':'alberba/media-stack'}
    subprocess.run(['bash','-e','-c',gate],env=env,check=True,stdout=subprocess.DEVNULL)
    self.assertIn('ready=true',(folder/'output').read_text())
+   env['FAKE_COUNT']='0'
+   (folder/'output').write_text('')
+   subprocess.run(['bash','-e','-c',gate],env=env,check=True,stdout=subprocess.DEVNULL)
+   self.assertIn('ready=false',(folder/'output').read_text())
 
 class Deployment(unittest.TestCase):
  @classmethod

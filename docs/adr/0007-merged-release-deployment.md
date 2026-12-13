@@ -1,5 +1,8 @@
 # A reviewed merge authorizes deployment on each configured host
 
+The publication trigger below is superseded by ADR-0008 (one batched release
+per day instead of one per merge); the rest of this decision stands.
+
 Supersedes ADR-0005's manual-major release gate and extends ADR-0006 beyond security-only
 updates. Merging to main is the Operator's approval to deploy the resulting image major,
 minor or patch. Renovate majors still require a merge; this decision does not enable
