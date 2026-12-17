@@ -66,7 +66,7 @@ check_compose() {
 check_topology() {
   if ! command -v python3 >/dev/null; then
     add_error "Python 3 not found. Install python3 on the host for preparation and verification."
-  elif ! DATA_LAYOUT="$(python3 -B "$TOPOLOGY" folders --profiles "$(env_get COMPOSE_PROFILES)" 2>&1)"; then
+  elif ! DATA_LAYOUT="$(python3 -B "$TOPOLOGY" layout --profiles "$(env_get COMPOSE_PROFILES)" 2>&1)"; then
     add_error "$DATA_LAYOUT"
   fi
 }
@@ -136,9 +136,10 @@ make_owned_dir() {
 }
 
 prepare_folders() {
-  local owner root dir kind
+  local owner root dir kind manager category_dir app_root
   owner="$(env_get PUID):$(env_get PGID)"
   root="$(env_get APPDATA_ROOT)"
+  app_root="$root"
   for dir in "${APPDATA_DIRS[@]}"; do make_owned_dir "$root/$dir" "$owner"; done
   make_owned_dir "$root/seerr" "$SEERR_OWNER"
   local profile
@@ -154,9 +155,13 @@ prepare_folders() {
   done
 
   root="$(env_get DATA_ROOT)"
-  while IFS= read -r dir; do
-    [ -n "$dir" ] || continue
+  while IFS=$'\t' read -r manager dir category_dir; do
+    [ -n "$manager" ] || continue
+    # An existing manager may use custom library roots and download categories;
+    # leave its Template default folders absent instead of recreating them.
+    [ ! -f "$app_root/$manager/config.xml" ] || continue
     make_owned_dir "$root/$dir" "$owner"
+    make_owned_dir "$root/$category_dir" "$owner"
   done <<< "$DATA_LAYOUT"
   echo "App data ready in $(env_get APPDATA_ROOT), library layout ready in $root."
 }

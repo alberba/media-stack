@@ -218,6 +218,14 @@ class Seed(Case):
         for folder in ("media/movies-vo", "media/tv-vo", "torrents/movies-vo", "torrents/tv", "media/movies"):
             self.assertTrue(os.path.isdir(os.path.join(self.data, folder)), folder)
 
+    def test_existing_managers_keep_their_custom_layout(self):
+        self.write("radarr/config.xml", "<Config><ApiKey>mine</ApiKey></Config>")
+        self.seed(RADARR_API_KEY="r")
+        self.assertFalse(os.path.exists(os.path.join(self.data, "media/movies")))
+        self.assertFalse(os.path.exists(os.path.join(self.data, "torrents/movies")))
+        self.assertTrue(os.path.isdir(os.path.join(self.data, "media/tv")))
+        self.assertTrue(os.path.isdir(os.path.join(self.data, "torrents/tv")))
+
 
 class Jellyfin(Case):
     def jellyfin(self, completed=False, folders=()):
@@ -304,6 +312,14 @@ class Manager(Case):
         cfg = self.cfg()
         log = steps.manager(Client(app.url), cfg["managers"][0], cfg)
         self.assertEqual(app.posts(), [])
+        self.assertEqual(log, ["radarr: qBittorrent already there, left as is"])
+
+    def test_custom_root_folders_are_left_alone(self):
+        app = self.radarr(roots=["/data/media/movies-es"], clients=[{"implementation": "QBittorrent", "name": "mine"}])
+        cfg = self.cfg()
+        log = steps.manager(Client(app.url), cfg["managers"][0], cfg)
+        self.assertEqual(app.posts(), [])
+        self.assertEqual(app.lists["/api/v3/rootfolder"], [{"path": "/data/media/movies-es"}])
         self.assertEqual(log, ["radarr: qBittorrent already there, left as is"])
 
     def test_without_the_qbittorrent_password_it_warns(self):

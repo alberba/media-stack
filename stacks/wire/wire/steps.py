@@ -71,7 +71,8 @@ def jellyfin(client, cfg):
 
 def manager(client, m, cfg):
     log = []
-    if m.root not in {r["path"].rstrip("/") for r in client.get("/api/v3/rootfolder")}:
+    roots = {r["path"].rstrip("/") for r in client.get("/api/v3/rootfolder")}
+    if not roots:
         client.post("/api/v3/rootfolder", {"path": m.root})
         log.append(f"{m.key}: root folder {m.root} added")
     if any(c["implementation"] == "QBittorrent" for c in client.get("/api/v3/downloadclient")):

@@ -251,6 +251,17 @@ test_creates_data_layout_for_hardlinks() {
   done
 }
 
+test_does_not_recreate_default_folders_for_an_existing_manager() {
+  mkdir -p "$SANDBOX/appdata/radarr"
+  printf '<Config><ApiKey>x</ApiKey></Config>\n' > "$SANDBOX/appdata/radarr/config.xml"
+  run_init
+  assert_status 0
+  [ ! -e "$SANDBOX/data/media/movies" ] || fail "default Radarr library recreated"
+  [ ! -e "$SANDBOX/data/torrents/movies" ] || fail "default Radarr download folder recreated"
+  assert_dir "$SANDBOX/data/media/tv"
+  assert_dir "$SANDBOX/data/torrents/tv"
+}
+
 test_vo_prepares_its_library_and_download_folders() {
   set_var COMPOSE_PROFILES vo
   run_init

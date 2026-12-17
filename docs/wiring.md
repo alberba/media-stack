@@ -18,7 +18,7 @@ ninguna API key. Después, `wire`:
 | App | Lo que conecta |
 | --- | --- |
 | Jellyfin | Completa el asistente: admin `JELLYFIN_ADMIN_USER`, bibliotecas **Películas** (`/data/media/movies`) y **Series** (`/data/media/tv`). |
-| Radarr, Sonarr | Root folder y qBittorrent como cliente de descarga, con categoría `movies` / `tv`. |
+| Radarr, Sonarr | Root folder (solo si la app aún no tiene ninguno; unas raíces propias se dejan como están) y qBittorrent como cliente de descarga, con categoría `movies` / `tv`. |
 | Prowlarr | Radarr y Sonarr como apps (sincroniza los indexers) y FlareSolverr como proxy con la etiqueta `flaresolverr`. |
 | Calidad | Un perfil **Media Stack** en Radarr y Sonarr con las calidades elegidas en `setup.sh` (`QUALITIES`) y los custom formats de las [TRaSH Guides](https://trash-guides.info), vía [Recyclarr](https://recyclarr.dev). Prefiere audio en castellano. |
 | Seerr | Inicia sesión con el admin de Jellyfin, activa sus bibliotecas y añade Radarr y Sonarr (perfil Media Stack) como servidores por defecto. |

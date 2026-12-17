@@ -101,6 +101,10 @@ class Topology:
         return [path for s in self.managers(enabled)
                 for path in (data_relative(s["manager"]["root"]), f"torrents/{s['manager']['category']}")]
 
+    def layouts(self, enabled=()):
+        return [(s["key"], data_relative(s["manager"]["root"]), f"torrents/{s['manager']['category']}")
+                for s in self.managers(enabled)]
+
     def endpoint(self, caller, target):
         source, destination = self.services[caller], self.services[target]
         if source["namespace"] == "none" or destination["namespace"] == "none":
@@ -123,7 +127,7 @@ def load(path=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("query", choices=("folders", "services", "verification", "endpoint"))
+    parser.add_argument("query", choices=("folders", "layout", "services", "verification", "endpoint"))
     parser.add_argument("--profiles", default="")
     parser.add_argument("--active-services", action="store_true", help="read Compose's active service names from stdin")
     parser.add_argument("--caller")
@@ -137,6 +141,8 @@ def main():
             enabled = {s["profile"] for s in topology.services.values() if s["key"] in names and s.get("profile")}
         if args.query == "folders":
             print("\n".join(topology.folders(enabled)))
+        elif args.query == "layout":
+            print("\n".join("\t".join(row) for row in topology.layouts(enabled)))
         elif args.query == "services":
             print("\n".join(s["key"] for s in topology.active(enabled)))
         elif args.query == "verification":
