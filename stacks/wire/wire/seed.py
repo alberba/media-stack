@@ -52,10 +52,16 @@ class Seeder:
         return True
 
     def run(self):
-        for m in config.managers(self.environ):
+        managers = config.managers(self.environ)
+        existing = {m.key for m in managers
+                    if os.path.exists(os.path.join(self.appdata, m.key, "config.xml"))}
+        for m in managers:
             self.arr(m.key, m.env)
-        for folder in config.TOPOLOGY.folders(config.profiles(self.environ)):
-            self.makedirs(os.path.join(self.data, folder))
+        for key, root, category in config.TOPOLOGY.layouts(config.profiles(self.environ)):
+            if key in existing:
+                continue
+            self.makedirs(os.path.join(self.data, root))
+            self.makedirs(os.path.join(self.data, category))
         self.arr("prowlarr", "PROWLARR")
         self.bazarr()
         self.qbittorrent()

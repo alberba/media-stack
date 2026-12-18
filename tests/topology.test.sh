@@ -54,8 +54,11 @@ class TopologyTests(unittest.TestCase):
         t = topology.Topology(definition())
         self.assertEqual([s["key"] for s in t.managers()], ["films"])
         self.assertEqual(t.folders(), ["media/films", "torrents/films"])
+        self.assertEqual(t.layouts(), [("films", "media/films", "torrents/films")])
         enabled = topology.profiles(" backup, vo, ")
         self.assertEqual(t.folders(enabled), ["media/films", "torrents/films", "media/original", "torrents/original"])
+        self.assertEqual(t.layouts(enabled), [("films", "media/films", "torrents/films"),
+                                             ("films-vo", "media/original", "torrents/original")])
         self.assertEqual(t.active({"*"}), t.active({"vo"}))
 
     def test_invalid_definitions_are_rejected(self):
