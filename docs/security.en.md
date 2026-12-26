@@ -42,7 +42,9 @@ to the internet. Publish Operator apps through NPM only if you need them without
 
 In NPM (`http://<host>:81`), one proxy host each:
 
-- `watch.example.com` → `http` `jellyfin` `8096`, **Websockets support** on.
+- `watch.example.com` → `http` `jellyfin` `8096`, **Websockets support** on, and in
+  **Advanced** `proxy_buffering off;` and `proxy_request_buffering off;` so video is not
+  written to disk before it reaches the Viewer.
 - `request.example.com` → `http` `seerr` `5055`.
 
 In Jellyfin, Dashboard > Networking: add `npm` as a known proxy.
