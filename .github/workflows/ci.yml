@@ -25,7 +25,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [host, containers]
+        part: [host, setup, containers]
     steps:
       - uses: actions/checkout@v7
       - name: Install check dependencies

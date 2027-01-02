@@ -82,12 +82,12 @@ test_ci_fails_when_one_compose_variant_is_invalid() {
 }
 test_every_test_runs_in_exactly_one_part_of_ci() {
   local name part seen
-  for name in security-update another; do
+  for name in security-update setup another; do
     printf 'echo "ran %s"\n' "$name" > "tests/$name.test.sh"
   done
-  for name in security-update another example; do
+  for name in security-update setup another example; do
     seen=0
-    for part in host containers; do
+    for part in host setup containers; do
       OUTPUT="$(bash scripts/check.sh ci "$part" 2>&1)"; STATUS=$?
       assert_status 0
       [[ "$OUTPUT" != *"== $name: exit 0"* ]] || seen=$((seen + 1))

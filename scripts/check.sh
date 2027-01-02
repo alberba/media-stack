@@ -6,15 +6,17 @@ cd "$REPO"
 MODE="${1:-fast}"
 case "$MODE" in
   fast|ci|integration|release) ;;
-  *) echo 'Usage: scripts/check.sh [fast|ci|integration|release] [host|containers]' >&2; exit 1 ;;
+  *) echo 'Usage: scripts/check.sh [fast|ci|integration|release] [host|setup|containers]' >&2; exit 1 ;;
 esac
-# `ci` can be split between two machines; without a part, one runs everything.
+# `ci` can be split between three machines; without a part, one runs everything.
 PART="${2:-all}"
 case "$MODE:$PART" in
-  *:all|ci:host|ci:containers) ;;
+  *:all|ci:host|ci:setup|ci:containers) ;;
   *) echo "Unknown part for $MODE: $PART" >&2; exit 1 ;;
 esac
-# Tests that spend their time in the Docker daemon. Any other test belongs to `host`.
+# Any test not listed here belongs to `host`. These run the scripts hundreds of times (CPU).
+SETUP_TESTS=" setup init "
+# These spend their time in the Docker daemon, mostly waiting.
 CONTAINER_TESTS=" security-update merged-updates backup-image wire-fixture vpn-providers gluetun-control hooks tdarr-plugin transcode-policy syncplay "
 if [ "$MODE" != fast ] && [ "$(uname -s)" != Linux ]; then
   echo 'Full checks require Linux/GNU utilities. See docs/agents/testing.md.' >&2
@@ -51,7 +53,8 @@ compose() { docker compose --project-directory "$REPO" --env-file "$WORK/instanc
 
 # Every task runs at the same time as the others, up to TASK_JOBS. Each one's output is
 # printed whole when it ends; the first failure's exit status is the one reported.
-TASK_JOBS="${TASK_JOBS:-$(nproc)}"
+if [ "$PART" = containers ]; then DEFAULT_JOBS=$(($(nproc) * 3)); else DEFAULT_JOBS="$(nproc)"; fi
+TASK_JOBS="${TASK_JOBS:-$DEFAULT_JOBS}"
 STATUS=0
 RUNNING=0
 task() {
@@ -98,6 +101,11 @@ compose_variants() {
   python3 scripts/env_contract.py validate --scope apps-server --file "$WORK/apps-server.env"
   SEERR_REMOTE_URL=http://192.0.2.1:5055 compose -f compose.seerr-remote.yaml config --quiet
 }
+# Like `compose build`, but without compressing layers that never leave this machine.
+build_images() {
+  compose --profile '*' build --print > "$WORK/bake.json"
+  docker buildx bake -f "$WORK/bake.json" --set '*.output=type=image,compression=uncompressed'
+}
 run_test() {
   if [ "$1" = tests/init.test.sh ] && [ "$EUID" != 0 ]; then
     sudo bash "$1"
@@ -106,8 +114,8 @@ run_test() {
   fi
 }
 
-[ "$PART" = host ] || task build compose --profile '*' build
-if [ "$PART" != containers ]; then
+case "$PART" in all|containers) task build build_images ;; esac
+if [ "$PART" = all ] || [ "$PART" = host ]; then
   task lint lint
   task env-contract-files python3 scripts/env_contract.py check
   task compose-variants compose_variants
@@ -115,7 +123,9 @@ fi
 for test in tests/*.test.sh; do
   name="$(basename "$test" .test.sh)"
   [ "$name" != wire-integration ] || continue
-  if [[ "$CONTAINER_TESTS" == *" $name "* ]]; then part=containers; else part=host; fi
+  if [[ "$CONTAINER_TESTS" == *" $name "* ]]; then part=containers
+  elif [[ "$SETUP_TESTS" == *" $name "* ]]; then part=setup
+  else part=host; fi
   [ "$PART" = all ] || [ "$PART" = "$part" ] || continue
   task "$name" run_test "$test"
 done

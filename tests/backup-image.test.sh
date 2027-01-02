@@ -9,7 +9,8 @@ REPO="$(cd "$(dirname "$0")/.." && pwd)"
 . "$REPO/tests/lib.sh"
 IMAGE="media-stack-backup:test"
 
-docker build -q -t "$IMAGE" "$REPO/stacks/backup" >/dev/null || { echo "FAIL image build"; exit 1; }
+# Compressing the layers of an image used only here takes longer than the tests.
+docker buildx build -q --output "type=image,name=$IMAGE,compression=uncompressed" "$REPO/stacks/backup" >/dev/null || { echo "FAIL image build"; exit 1; }
 
 setup() {
   SANDBOX="$(mktemp -d)"
