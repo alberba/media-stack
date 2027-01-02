@@ -4,6 +4,7 @@ set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 export SECURITY_TEST_REPO="$REPO"
 PYTHONPATH="$REPO/stacks/monitoring/security-monitor:$REPO/tests" python3 -B - <<'PY'
+import concurrent.futures
 import contextlib
 import copy
 import datetime
@@ -203,12 +204,13 @@ COPY entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
 # PID 1 ignores SIGTERM here; do not spend Docker's 10 s grace period on every stop.
 STOPSIGNAL SIGKILL
-HEALTHCHECK --interval=1s --timeout=10s --retries=1 CMD test "$MODE" != bad
+HEALTHCHECK --interval=500ms --timeout=10s --retries=1 CMD test "$MODE" != bad
 ENTRYPOINT ["/entrypoint.sh"]
 ''')
         try:
-            for mode, ref in cls.images.items():
-                updater.command(['docker','build','-q','--build-arg','MODE='+mode,'-t',ref,str(cls.root)])
+            with concurrent.futures.ThreadPoolExecutor() as pool:
+                list(pool.map(lambda item: updater.command(['docker','build','-q','--build-arg','MODE='+item[0],
+                                                            '-t',item[1],str(cls.root)]), cls.images.items()))
         except Exception:
             cls.tearDownClass()
             raise

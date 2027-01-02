@@ -73,6 +73,23 @@ for service in ("wire", "wire-seed"):
 PY
 }
 
+test_edit_stream_applies_each_edit_before_confirming_it() {
+  local file="$SANDBOX/stream.env"
+  printf '# note\nA=1\nB=2\n' > "$file"
+  OUTPUT="$(printf '%s\0' set A "it's \$5" comment B '' set C $'x y' \
+    | python3 "$REPO/scripts/env_contract.py" edit --file "$file" 2>&1)"; STATUS=$?
+  assert_status 0
+  [ "$OUTPUT" = $'ok\nok\nok' ] || fail "unexpected replies: $OUTPUT"
+  [ "$(cat "$file")" = $'# note\nA="it\'s \\$5"\n# B=2\nC=\'x y\'' ] || fail "unexpected file: $(cat "$file")"
+}
+
+test_edit_stream_rejects_an_incomplete_request() {
+  printf 'A=1\n' > "$SANDBOX/stream.env"
+  OUTPUT="$(printf '%s\0' set A | python3 "$REPO/scripts/env_contract.py" edit --file "$SANDBOX/stream.env" 2>&1)"; STATUS=$?
+  assert_status 1
+  assert_file_contains "$SANDBOX/stream.env" "A=1"
+}
+
 test_generated_contract_files_are_current() {
   OUTPUT="$(python3 "$REPO/scripts/env_contract.py" check 2>&1)"; STATUS=$?
   assert_status 0

@@ -67,9 +67,22 @@ get_env() {
   printf '%s' "${CURRENT_ENV[$1]:-}"
 }
 
+# One contract process applies every edit to $WORK; it ends with this script.
+start_editor() {
+  coproc ENV_EDITOR { exec python3 "$REPO/scripts/env_contract.py" edit --file "$WORK"; }
+}
+
+# edit_env set|comment KEY VALUE: returns once the change is in $WORK.
+edit_env() {
+  local reply=""
+  printf '%s\0' "$1" "$2" "$3" >&"${ENV_EDITOR[1]}" || die "could not write $2."
+  IFS= read -r reply <&"${ENV_EDITOR[0]}" || true
+  [ "$reply" = ok ] || die "could not write $2."
+}
+
 # The contract writes Compose values, preserving unrelated Operator settings and notes.
 set_env() {
-  printf '%s' "$2" | python3 "$REPO/scripts/env_contract.py" set --file "$WORK" --name "$1"
+  edit_env set "$1" "$2"
   # shellcheck disable=SC2016 # Look for literal Compose interpolation.
   if grep -qF '${' "$WORK"; then
     load_work_env
@@ -80,7 +93,7 @@ set_env() {
 
 # Turns an active KEY=value line back into the commented example.
 comment_out_env() {
-  python3 "$REPO/scripts/env_contract.py" comment --file "$WORK" --name "$1"
+  edit_env comment "$1" ""
   # shellcheck disable=SC2016 # Look for literal Compose interpolation.
   if grep -qF '${' "$WORK"; then load_work_env; else CURRENT_ENV["$1"]=""; fi
 }
@@ -463,6 +476,7 @@ main() {
   fi
   trap 'rm -f "$WORK" "${ENV_VALUES_TEMP:-}"' EXIT
   load_work_env
+  start_editor
 
   ask_paths
   ask_vpn

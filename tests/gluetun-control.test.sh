@@ -40,22 +40,28 @@ status() {
   awk '/HTTP\/1.1 [0-9]+/ {print $2; exit}' <<< "$response"
 }
 
-for attempt in {1..30}; do
+for attempt in {1..150}; do
   [ "$(status http://127.0.0.1:8000/v1/vpn/status)" = 401 ] && break
-  if [ "$attempt" = 30 ]; then
+  if [ "$attempt" = 150 ]; then
     echo 'FAIL Gluetun control server did not start with API key protection' >&2
     exit 1
   fi
-  sleep 1
+  sleep 0.2
 done
 
 # Probe every supported method, without a key and with a wrong key. Unauthorized
 # mutation requests must stop before they can restart or reconfigure anything.
+rejects() {
+  [ "$(status --method="$1" --header="X-API-Key: $3" "http://127.0.0.1:8000$2")" = 401 ] \
+    || { echo "FAIL $1 $2 accepted a missing or wrong key" >&2; return 1; }
+}
+probes=()
 while read -r method route; do
   for key in '' wrong; do
-    [ "$(status --method="$method" --header="X-API-Key: $key" "http://127.0.0.1:8000$route")" = 401 ] \
-      || { echo "FAIL $method $route accepted a missing or wrong key" >&2; exit 1; }
+    rejects "$method" "$route" "$key" & probes+=("$!")
   done
+  # A few at a time: each one is a process in the container.
+  if [ "${#probes[@]}" -ge 8 ]; then for probe in "${probes[@]}"; do wait "$probe"; done; probes=(); fi
 done <<'ROUTES'
 GET /openvpn/actions/restart
 GET /openvpn/portforwarded
@@ -79,6 +85,7 @@ GET /v1/publicip/ip
 GET /v1/portforward
 PUT /v1/portforward
 ROUTES
+for probe in "${probes[@]}"; do wait "$probe"; done
 echo 'ok   every control server route rejects missing and wrong API keys'
 
 for route in /v1/vpn/status /v1/dns/status /v1/publicip/ip /v1/vpn/settings; do

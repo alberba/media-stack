@@ -4,7 +4,7 @@ set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 export MERGED_TEST_ROOT="$REPO"
 PYTHONPATH="$REPO/tests" python3 -B - <<'PY'
-import contextlib,copy,fcntl,importlib.util,io,json,os,shutil,subprocess,tempfile,unittest,urllib.error,urllib.request,uuid,textwrap
+import concurrent.futures,contextlib,copy,fcntl,importlib.util,io,json,os,shutil,subprocess,tempfile,unittest,urllib.error,urllib.request,uuid,textwrap
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
@@ -132,12 +132,12 @@ COPY entry.sh /entry.sh
 RUN chmod +x /entry.sh
 # PID 1 ignores SIGTERM here; do not spend Docker's 10 s grace period on every stop.
 STOPSIGNAL SIGKILL
-HEALTHCHECK --interval=1s --timeout=10s --retries=1 CMD test "$MODE" != bad
+HEALTHCHECK --interval=500ms --timeout=10s --retries=1 CMD test "$MODE" != bad
 ENTRYPOINT ["/entry.sh"]
 ''')
   cls.images={mode:cls.prefix+':'+mode for mode in ['old','good','bad']}
-  for mode,image in cls.images.items():
-   subprocess.run(['docker','build','-q','--build-arg','MODE='+mode,'-t',image,str(cls.work)],check=True,stdout=subprocess.DEVNULL)
+  with concurrent.futures.ThreadPoolExecutor() as pool:
+   list(pool.map(lambda item:subprocess.run(['docker','build','-q','--build-arg','MODE='+item[0],'-t',item[1],str(cls.work)],check=True,stdout=subprocess.DEVNULL),cls.images.items()))
  @classmethod
  def tearDownClass(cls):
   subprocess.run(['docker','image','rm',*cls.images.values()],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
@@ -195,7 +195,12 @@ ENTRYPOINT ["/entry.sh"]
   self.up.compose('up','-d')
   self.assertEqual(self.up.host.container('app')['Image'],self.up.host.inspect(self.images['good'])['Id'])
  def test_failed_major_restores_database_and_code(self):
-  self.up.timeout=10 # The broken release uses all of it.
+  # The broken release never turns healthy and uses all its time; the recovery gets the usual.
+  real=self.up.check;limits=[3,self.up.timeout]
+  def check(services):
+   if limits:self.up.timeout=limits.pop(0)
+   return real(services)
+  checker=patch.object(self.up,'check',side_effect=check);checker.start();self.addCleanup(checker.stop)
   errors=io.StringIO()
   with contextlib.redirect_stderr(errors),self.assertRaises(RuntimeError):self.up.apply('v3.0.0')
   self.assertIn('v3.0.0',errors.getvalue())
