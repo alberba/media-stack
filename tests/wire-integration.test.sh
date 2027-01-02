@@ -25,7 +25,8 @@ prepare_seerr() {
 
 up() {
   WORK="$(mktemp -d)"
-  mkdir -p "$WORK/appdata/wire" "$WORK/data"
+  # Jellyfin runs as this user, so its folder must exist before Docker creates it as root.
+  mkdir -p "$WORK/appdata/wire" "$WORK/appdata/jellyfin" "$WORK/data/media"
   chmod -R 777 "$WORK"
   ENVFILE="$WORK/env"
   # Throwaway keys and passwords, one random value each.
