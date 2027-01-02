@@ -9,7 +9,8 @@ REPO="$(cd "$(dirname "$0")/.." && pwd)"
 . "$REPO/tests/lib.sh"
 IMAGE="media-stack-backup:test"
 
-docker build -q -t "$IMAGE" "$REPO/stacks/backup" >/dev/null || { echo "FAIL image build"; exit 1; }
+# Compressing the layers of an image used only here takes longer than the tests.
+docker buildx build -q --output "type=image,name=$IMAGE,compression=uncompressed" "$REPO/stacks/backup" >/dev/null || { echo "FAIL image build"; exit 1; }
 
 setup() {
   SANDBOX="$(mktemp -d)"
@@ -51,12 +52,16 @@ backup() {
 
 test_backup_and_restore_round_trip() {
   # A writer keeps radarr.db open with rows that exist only in its -wal file.
-  { printf 'PRAGMA wal_autocheckpoint=0;\nINSERT INTO Movies VALUES (2),(3);\n'; sleep 60; } \
-    | sqlite3 "$SANDBOX/source/radarr/radarr.db" >/dev/null &
-  local writer=$!
+  # It reads from a fifo this shell holds open, so the test ends when it is killed.
+  mkfifo "$SANDBOX/writer"
+  sqlite3 "$SANDBOX/source/radarr/radarr.db" < "$SANDBOX/writer" >/dev/null &
+  local writer=$! input
+  exec {input}> "$SANDBOX/writer"
+  printf 'PRAGMA wal_autocheckpoint=0;\nINSERT INTO Movies VALUES (2),(3);\n' >&"$input"
   sleep 1
   backup run
   kill "$writer" 2>/dev/null; wait "$writer" 2>/dev/null
+  exec {input}>&-
   assert_status 0
 
   backup restore /target

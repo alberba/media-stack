@@ -50,7 +50,10 @@ worker_compose() {
 
 # Prints a Python expression evaluated over the model (`s` = the services dict) of
 # `compose --profile '*' <extra args> config`.
-all_profiles_json() { compose --profile '*' "$@" config --format json; }
+all_profiles_json() {
+  if [ "$#" = 0 ]; then printf '%s\n' "$ALL_PROFILES_JSON"; return; fi
+  compose --profile '*' "$@" config --format json
+}
 query() {
   local expr="$1"; shift
   python3 -c '
@@ -339,7 +342,7 @@ test_gitignore_allows_template_files() {
       stacks/transcode/plugins/Tdarr_Plugin_custom_NVENC_HEVC_Compress.js worker/compose.yaml worker/.env.example \
       worker/Tdarr_Node_Config.windows.json.example \
       stacks/backup/Dockerfile stacks/backup/media-backup.sh docs/backup.en.md \
-      tests/lib.sh tests/topology-compose.py stacks/wire/wire/topology.json stacks/wire/wire/topology.py \
+      tests/lib.sh tests/parallel_unittest.py tests/topology-compose.py stacks/wire/wire/topology.json stacks/wire/wire/topology.py \
       .github/workflows/ci.yml .githooks/pre-commit README.md LICENSE renovate.json \
       .gitleaks.toml .gitignore; do
     gitignored "$path" && fail "$path is ignored"
@@ -347,4 +350,8 @@ test_gitignore_allows_template_files() {
   return 0
 }
 
+# Most tests read this same model, so resolve it once.
+setup
+ALL_PROFILES_JSON="$(compose --profile '*' config --format json)" || { echo "FAIL Compose config"; exit 1; }
+teardown
 run_tests

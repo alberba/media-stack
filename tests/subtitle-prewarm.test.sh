@@ -182,7 +182,7 @@ class FakeJellyfin(http.server.BaseHTTPRequestHandler):
 class AgainstAFakeJellyfin(unittest.TestCase):
     def test_requests_carry_the_key_and_ask_for_each_file(self):
         server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), FakeJellyfin)
-        threading.Thread(target=server.serve_forever, daemon=True).start()
+        threading.Thread(target=server.serve_forever, args=(0.01,), daemon=True).start()
         self.addCleanup(server.shutdown)
         main.PAGE_SIZE = 2
         client = main.Jellyfin(f"http://127.0.0.1:{server.server_port}", "k3y")

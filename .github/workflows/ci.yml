@@ -1,30 +1,42 @@
 name: CI
 
+# A commit in a PR runs once, for the PR. Releases need the run on main itself.
 on:
   push:
+    branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  gitleaks:
+  validate:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [host, setup, init, deploy, images]
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0
+          fetch-depth: ${{ matrix.part == 'setup' && '0' || '1' }}
       - name: Scan the full history for secrets
+        if: matrix.part == 'setup'
         run: >-
           docker run --rm -v "$PWD:/repo"
           -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0='*'
           zricethezav/gitleaks:v8.30.1 git /repo --redact --no-banner --verbose
-
-  validate:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
       - name: Install check dependencies
         run: command -v sqlite3 || { sudo apt-get update && sudo apt-get install -y sqlite3; }
+      # This machine is thrown away: keeping images in memory avoids waiting for its disk.
+      - name: Keep Docker's storage in memory
+        if: matrix.part == 'deploy' || matrix.part == 'images'
+        run: |
+          sudo systemctl stop docker.socket docker containerd
+          sudo mount -t tmpfs -o size=10g tmpfs /var/lib/containerd
+          sudo mount -t tmpfs -o size=4g tmpfs /var/lib/docker
+          sudo systemctl start containerd docker
       - name: Validate the Template
-        run: scripts/check.sh ci
+        if: success() || failure()
+        run: scripts/check.sh ci ${{ matrix.part }}

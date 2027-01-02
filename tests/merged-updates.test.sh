@@ -3,11 +3,12 @@
 set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 export MERGED_TEST_ROOT="$REPO"
-python3 -B - <<'PY'
-import contextlib,copy,fcntl,importlib.util,io,json,os,shutil,subprocess,tempfile,unittest,urllib.error,urllib.request,uuid,textwrap
+PYTHONPATH="$REPO/tests" python3 -B - <<'PY'
+import concurrent.futures,contextlib,copy,fcntl,importlib.util,io,json,os,shutil,subprocess,tempfile,unittest,urllib.error,urllib.request,uuid,textwrap
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
+import parallel_unittest
 ROOT=Path(os.environ['MERGED_TEST_ROOT'])
 spec=importlib.util.spec_from_file_location('merged',ROOT/'scripts/merged_updates.py')
 m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
@@ -129,12 +130,14 @@ ARG MODE
 ENV MODE=$MODE
 COPY entry.sh /entry.sh
 RUN chmod +x /entry.sh
-HEALTHCHECK --interval=1s --timeout=1s --retries=1 CMD test "$MODE" != bad
+# PID 1 ignores SIGTERM here; do not spend Docker's 10 s grace period on every stop.
+STOPSIGNAL SIGKILL
+HEALTHCHECK --interval=500ms --timeout=10s --retries=1 CMD test "$MODE" != bad
 ENTRYPOINT ["/entry.sh"]
 ''')
   cls.images={mode:cls.prefix+':'+mode for mode in ['old','good','bad']}
-  for mode,image in cls.images.items():
-   subprocess.run(['docker','build','-q','--build-arg','MODE='+mode,'-t',image,str(cls.work)],check=True,stdout=subprocess.DEVNULL)
+  with concurrent.futures.ThreadPoolExecutor() as pool:
+   list(pool.map(lambda item:subprocess.run(['docker','build','-q','--build-arg','MODE='+item[0],'-t',item[1],str(cls.work)],check=True,stdout=subprocess.DEVNULL),cls.images.items()))
  @classmethod
  def tearDownClass(cls):
   subprocess.run(['docker','image','rm',*cls.images.values()],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
@@ -162,7 +165,7 @@ ENTRYPOINT ["/entry.sh"]
   self.target=copy.deepcopy(self.model)
   self.target['services']['app']['image']=self.images['good'];(self.root/'compose.yaml').write_text(json.dumps(self.target));self.git('add','.');self.git('commit','-qm','major app upgrade');self.git('tag','v2.0.0')
   self.target['services']['app']['image']=self.images['bad'];(self.root/'compose.yaml').write_text(json.dumps(self.target));self.git('add','.');self.git('commit','-qm','failed app upgrade');self.git('tag','v3.0.0');self.git('checkout','-q','v1.0.0')
-  self.up=m.Deployment(self.root);self.up.timeout=10
+  self.up=m.Deployment(self.root);self.up.timeout=60;self.up.poll=.5
   self.up.host.stable=.1
   m.updater.atomic_json(self.up.installed,{'release':'v1.0.0','commit':self.old})
   # The Operator's Telegram settings are present: no deployment may use them.
@@ -192,6 +195,12 @@ ENTRYPOINT ["/entry.sh"]
   self.up.compose('up','-d')
   self.assertEqual(self.up.host.container('app')['Image'],self.up.host.inspect(self.images['good'])['Id'])
  def test_failed_major_restores_database_and_code(self):
+  # The broken release never turns healthy and uses all its time; the recovery gets the usual.
+  real=self.up.check;limits=[3,self.up.timeout]
+  def check(services):
+   if limits:self.up.timeout=limits.pop(0)
+   return real(services)
+  checker=patch.object(self.up,'check',side_effect=check);checker.start();self.addCleanup(checker.stop)
   errors=io.StringIO()
   with contextlib.redirect_stderr(errors),self.assertRaises(RuntimeError):self.up.apply('v3.0.0')
   self.assertIn('v3.0.0',errors.getvalue())
@@ -213,7 +222,7 @@ ENTRYPOINT ["/entry.sh"]
   self.assertEqual(self.up.host.container('app')['Id'],old)
   self.assertEqual(self.up.host.container('other')['Id'],self.other)
  def test_instance_only_release_does_not_restart_apps_server(self):
-  apps=m.Deployment(self.root,True);apps.timeout=10
+  apps=m.Deployment(self.root,True);apps.timeout=60;apps.poll=.5
   apps.compose('up','-d');self.addCleanup(apps.compose,'down','--remove-orphans');apps.check(['app'])
   old=apps.host.container('app')['Id']
   m.updater.atomic_json(apps.installed,{'release':'v1.0.0','commit':self.old})
@@ -258,5 +267,5 @@ ENTRYPOINT ["/entry.sh"]
    with self.assertRaises(BlockingIOError):self.up.run()
   self.assertEqual(self.git('rev-parse','HEAD'),self.old)
 
-unittest.main()
+parallel_unittest.main(Deployment,workers=10)
 PY

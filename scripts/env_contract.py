@@ -179,6 +179,29 @@ def edit(path, name, value=None):
     path.write_text("".join(lines))
 
 
+def edit_stream(path, requests, replies):
+    """Apply edits sent as NUL-terminated (operation, name, value) until the input ends.
+
+    The wizard keeps one of these open instead of starting Python for every answer.
+    Each edit is on disk before its "ok" line is sent.
+    """
+    def field():
+        data = bytearray()
+        while (byte := requests.read(1)) != b"\0":
+            if not byte:
+                return None
+            data += byte
+        return data.decode()
+
+    while (operation := field()) is not None:
+        name, value = field(), field()
+        if value is None or operation not in ("set", "comment"):
+            raise ValueError("invalid edit request")
+        edit(path, name, value if operation == "set" else None)
+        replies.write(b"ok\n")
+        replies.flush()
+
+
 def rendered_examples():
     result = {}
     for scope, source, destination in (
@@ -257,7 +280,7 @@ def generate(check=False):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("command", choices=("resolve", "get", "validate", "overrides", "generate", "check", "fixture", "set", "comment"))
+    parser.add_argument("command", choices=("resolve", "get", "validate", "overrides", "generate", "check", "fixture", "set", "comment", "edit"))
     parser.add_argument("--file", type=Path)
     parser.add_argument("--scope", choices=("instance", "worker", "apps-server"), default="instance")
     parser.add_argument("--name")
@@ -286,6 +309,9 @@ def main():
     try:
         if args.command in ("set", "comment"):
             edit(path, args.name, sys.stdin.read() if args.command == "set" else None)
+            return 0
+        if args.command == "edit":
+            edit_stream(path, sys.stdin.buffer, sys.stdout.buffer)
             return 0
         if args.command == "validate":
             return 0 if validate(path, args.scope) else 1

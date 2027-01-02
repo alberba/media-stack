@@ -3,7 +3,8 @@
 set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 export SECURITY_TEST_REPO="$REPO"
-PYTHONPATH="$REPO/stacks/monitoring/security-monitor" python3 -B - <<'PY'
+PYTHONPATH="$REPO/stacks/monitoring/security-monitor:$REPO/tests" python3 -B - <<'PY'
+import concurrent.futures
 import contextlib
 import copy
 import datetime
@@ -17,6 +18,7 @@ import unittest
 import urllib.request
 from unittest.mock import patch
 import uuid
+import parallel_unittest
 import updater
 
 
@@ -200,12 +202,15 @@ ARG MODE
 ENV MODE=$MODE
 COPY entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
-HEALTHCHECK --interval=1s --timeout=1s --retries=1 CMD test "$MODE" != bad
+# PID 1 ignores SIGTERM here; do not spend Docker's 10 s grace period on every stop.
+STOPSIGNAL SIGKILL
+HEALTHCHECK --interval=500ms --timeout=10s --retries=1 CMD test "$MODE" != bad
 ENTRYPOINT ["/entrypoint.sh"]
 ''')
         try:
-            for mode, ref in cls.images.items():
-                updater.command(['docker','build','-q','--build-arg','MODE='+mode,'-t',ref,str(cls.root)])
+            with concurrent.futures.ThreadPoolExecutor() as pool:
+                list(pool.map(lambda item: updater.command(['docker','build','-q','--build-arg','MODE='+item[0],
+                                                            '-t',item[1],str(cls.root)]), cls.images.items()))
         except Exception:
             cls.tearDownClass()
             raise
@@ -230,7 +235,7 @@ ENTRYPOINT ["/entrypoint.sh"]
         model = {'name': self.prefix+'-'+self.project.name[:8], 'services': {'app': {
             'image': self.images['old'], 'volumes': [str(self.appdata/'app')+':/config']}}}
         (self.project/'compose.yaml').write_text(json.dumps(model))
-        self.host = updater.Host(self.project,self.state,self.appdata,timeout=15,stable=0.2)
+        self.host = updater.Host(self.project,self.state,self.appdata,timeout=60,stable=0.2)
         self.host.compose('up','-d')
         self.old_id = self.host.inspect(self.images['old'])['Id']
         self.assertTrue(self.host.healthy('app',self.old_id))
@@ -238,6 +243,8 @@ ENTRYPOINT ["/entrypoint.sh"]
         def local_images(argv, **kwargs):
             # These scratch candidates are locally built fixtures, not registry images.
             if argv[:2] == ['docker','pull']: return ''
+            # Other tests' containers come and go while this one lists them.
+            if argv == ['docker','ps','-q']: argv = argv + ['--filter','name='+model['name']]
             return real_command(argv, **kwargs)
         self.mock = patch.object(updater,'command',side_effect=local_images)
         self.mock.start()
@@ -298,5 +305,5 @@ ENTRYPOINT ["/entrypoint.sh"]
         self.assertFalse(self.host.pending.exists())
 
 
-unittest.main()
+parallel_unittest.main(ComposeTransactions, workers=4)
 PY
