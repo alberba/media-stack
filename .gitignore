@@ -37,6 +37,7 @@
 !/tests/*.sh
 !/tests/syncplay-web-player.test.cjs
 !/tests/topology-compose.py
+!/tests/parallel_unittest.py
 !/docs/**/*.md
 !/examples/**/*.example
 !/examples/**/*.md

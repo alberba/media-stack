@@ -153,9 +153,12 @@ test_run_copies_every_sqlite_database_before_backing_up() {
 test_run_copies_a_wal_database_with_uncheckpointed_writes() {
   sqlite3 "$SOURCE_DIR/radarr/radarr.db" "PRAGMA journal_mode=WAL;" >/dev/null
   # A writer keeps the database open, so the new rows live only in the -wal file.
-  { printf 'PRAGMA wal_autocheckpoint=0;\nINSERT INTO Movies VALUES (10),(11);\n'; sleep 5; } \
-    | sqlite3 "$SOURCE_DIR/radarr/radarr.db" >/dev/null &
-  local writer=$!
+  # It reads from a fifo this shell holds open, so the test ends when it is killed.
+  mkfifo "$SANDBOX/writer"
+  sqlite3 "$SOURCE_DIR/radarr/radarr.db" < "$SANDBOX/writer" >/dev/null &
+  local writer=$! input
+  exec {input}> "$SANDBOX/writer"
+  printf 'PRAGMA wal_autocheckpoint=0;\nINSERT INTO Movies VALUES (10),(11);\n' >&"$input"
   local _; for _ in $(seq 50); do
     [ "$(sqlite3 "$SOURCE_DIR/radarr/radarr.db" 'SELECT COUNT(*) FROM Movies')" = 5 ] && break
     sleep 0.1
@@ -163,6 +166,7 @@ test_run_copies_a_wal_database_with_uncheckpointed_writes() {
   [ -s "$SOURCE_DIR/radarr/radarr.db-wal" ] || fail "test setup: no -wal file"
   run_backup run
   kill "$writer" 2>/dev/null; wait "$writer" 2>/dev/null
+  exec {input}>&-
   assert_status 0
   [ "$(sqlite3 "$CAPTURE/databases/radarr/radarr.db" 'SELECT COUNT(*) FROM Movies')" = 5 ] \
     || fail "the staged copy misses the rows still in the -wal file"

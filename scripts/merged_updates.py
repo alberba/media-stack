@@ -118,6 +118,7 @@ class Deployment:
         self.host.compose = self.compose
         self.unit = 'media-stack-apps-merged-updates' if apps else 'media-stack-merged-updates'
         self.timeout = 300
+        self.poll = 2
 
     def git(self, *args):
         argv = ['git', '-c', 'safe.directory=' + str(self.root), *args]
@@ -239,7 +240,7 @@ class Deployment:
                             pass
                 if time.monotonic() >= deadline:
                     raise RuntimeError('Release healthcheck failed: ' + name)
-                time.sleep(2)
+                time.sleep(self.poll)
         if not self.apps:
             deadline = time.monotonic() + self.timeout
             while True:
@@ -250,7 +251,7 @@ class Deployment:
                 except RuntimeError:
                     if time.monotonic() >= deadline:
                         raise RuntimeError('Instance verification failed after release') from None
-                    time.sleep(2)
+                    time.sleep(self.poll)
         elif 'seerr' in services:
             # Startup alone is not enough: test its persisted database and NAS APIs.
             settings = json.loads((self.appdata / 'seerr/settings.json').read_text())
@@ -273,7 +274,7 @@ class Deployment:
                 except (OSError, ValueError):
                     if time.monotonic() >= deadline:
                         raise RuntimeError('Seerr database or NAS integration check failed') from None
-                    time.sleep(2)
+                    time.sleep(self.poll)
 
     def apply(self, tag):
         before = self.signature()

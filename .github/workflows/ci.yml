@@ -22,9 +22,13 @@ jobs:
 
   validate:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [host, containers]
     steps:
       - uses: actions/checkout@v7
       - name: Install check dependencies
         run: command -v sqlite3 || { sudo apt-get update && sudo apt-get install -y sqlite3; }
       - name: Validate the Template
-        run: scripts/check.sh ci
+        run: scripts/check.sh ci ${{ matrix.part }}
