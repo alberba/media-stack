@@ -28,14 +28,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [host, setup, containers, images]
+        part: [host, setup, init, deploy, security, images]
     steps:
       - uses: actions/checkout@v7
       - name: Install check dependencies
         run: command -v sqlite3 || { sudo apt-get update && sudo apt-get install -y sqlite3; }
       # This machine is thrown away: keeping images in memory avoids waiting for its disk.
       - name: Keep Docker's storage in memory
-        if: matrix.part == 'images' || matrix.part == 'containers'
+        if: contains(fromJSON('["deploy", "security", "images"]'), matrix.part)
         run: |
           sudo systemctl stop docker.socket docker containerd
           sudo mount -t tmpfs -o size=10g tmpfs /var/lib/containerd

@@ -16,16 +16,17 @@ tests; use a Linux VM or the workflows instead.
 | `scripts/check.sh release` | CI checks plus real-app Wiring | Full release gate, without making a tag |
 
 `check.sh ci` runs its tasks at the same time, one per CPU (`TASK_JOBS`; more
-in the `containers` and `images` parts, which mostly wait), and prints
+in the parts that mostly wait for containers), and prints
 each one's output and duration when it ends. Inside a file, `tests/lib.sh` also runs the
 `test_*` functions in parallel (`TEST_JOBS=1` runs them one by one), and
 `tests/parallel_unittest.py` does the same for Python tests that wait for containers.
 So a test keeps its files in its own sandbox, gives containers unique names and never
 writes to the checkout.
 
-The [push/PR workflow](../../.github/workflows/ci.yml) splits `check.sh ci` between four
-machines (`check.sh ci host`, `setup`, `containers` and `images`) and adds a full-history secret
-scan. A new test file runs in `host` unless `check.sh` lists it in another part. The [manual Wiring workflow](../../.github/workflows/wiring-integration.yml)
+The [push/PR workflow](../../.github/workflows/ci.yml) splits `check.sh ci` between
+machines, one per part (`check.sh ci host`, `setup`, `init`...) and adds a full-history secret
+scan. A new test file runs in `host` unless `PART_TESTS` in `check.sh` lists it in another part.
+A commit in a PR runs CI once, for the PR; a branch without one runs it by hand from Actions. The [manual Wiring workflow](../../.github/workflows/wiring-integration.yml)
 runs `check.sh integration` on a separate Linux runner. Use that runner or a
 dedicated Linux test machine for the second scratch stack, rather than competing
 with a production Instance's RAM. `tests/wire-fixture.test.sh`, included in CI,

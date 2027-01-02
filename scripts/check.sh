@@ -6,20 +6,30 @@ cd "$REPO"
 MODE="${1:-fast}"
 case "$MODE" in
   fast|ci|integration|release) ;;
-  *) echo 'Usage: scripts/check.sh [fast|ci|integration|release] [host|setup|containers|images]' >&2; exit 1 ;;
+  *) echo 'Usage: scripts/check.sh [fast|ci|integration|release] [part]' >&2; exit 1 ;;
 esac
-# `ci` can be split between four machines; without a part, one runs everything.
+# `ci` can be split between machines; without a part, one runs everything. Each part lists
+# its tests, grouped so that they take about as long; any test not listed is in `host`.
+declare -A PART_TESTS=(
+  [host]=""
+  [setup]="setup"
+  [init]="init template"
+  [deploy]="merged-updates hooks tdarr-plugin transcode-policy syncplay"
+  [security]="security-update wire-fixture"
+  [images]="backup-image gluetun-control vpn-providers"
+)
 PART="${2:-all}"
-case "$MODE:$PART" in
-  *:all|ci:host|ci:setup|ci:containers|ci:images) ;;
-  *) echo "Unknown part for $MODE: $PART" >&2; exit 1 ;;
-esac
-# Any test not listed here belongs to `host`. This one runs the wizard dozens of times (CPU).
-SETUP_TESTS=" setup "
-# These start many small containers and mostly wait for them.
-CONTAINER_TESTS=" security-update merged-updates hooks tdarr-plugin transcode-policy syncplay "
-# These download or build large images, which stalls every other container on the machine.
-IMAGE_TESTS=" backup-image wire-fixture vpn-providers gluetun-control "
+if [ "$PART" != all ] && { [ "$MODE" != ci ] || [ -z "${PART_TESTS[$PART]+set}" ]; }; then
+  echo "Unknown part for $MODE: $PART. Parts of ci: ${!PART_TESTS[*]}" >&2
+  exit 1
+fi
+part_of() {
+  local part
+  for part in "${!PART_TESTS[@]}"; do
+    if [[ " ${PART_TESTS[$part]} " == *" $1 "* ]]; then echo "$part"; return; fi
+  done
+  echo host
+}
 if [ "$MODE" != fast ] && [ "$(uname -s)" != Linux ]; then
   echo 'Full checks require Linux/GNU utilities. See docs/agents/testing.md.' >&2
   exit 1
@@ -55,7 +65,11 @@ compose() { docker compose --project-directory "$REPO" --env-file "$WORK/instanc
 
 # Every task runs at the same time as the others, up to TASK_JOBS. Each one's output is
 # printed whole when it ends; the first failure's exit status is the one reported.
-if [ "$PART" = containers ] || [ "$PART" = images ]; then DEFAULT_JOBS=$(($(nproc) * 3)); else DEFAULT_JOBS="$(nproc)"; fi
+# Container tests mostly wait, so those parts start everything at once.
+case "$PART" in
+  deploy|security|images) DEFAULT_JOBS=$(($(nproc) * 3)) ;;
+  *) DEFAULT_JOBS="$(nproc)" ;;
+esac
 TASK_JOBS="${TASK_JOBS:-$DEFAULT_JOBS}"
 STATUS=0
 RUNNING=0
@@ -125,11 +139,7 @@ fi
 for test in tests/*.test.sh; do
   name="$(basename "$test" .test.sh)"
   [ "$name" != wire-integration ] || continue
-  if [[ "$CONTAINER_TESTS" == *" $name "* ]]; then part=containers
-  elif [[ "$IMAGE_TESTS" == *" $name "* ]]; then part=images
-  elif [[ "$SETUP_TESTS" == *" $name "* ]]; then part=setup
-  else part=host; fi
-  [ "$PART" = all ] || [ "$PART" = "$part" ] || continue
+  [ "$PART" = all ] || [ "$PART" = "$(part_of "$name")" ] || continue
   task "$name" run_test "$test"
 done
 finish_all

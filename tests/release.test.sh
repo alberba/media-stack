@@ -81,13 +81,16 @@ test_ci_fails_when_one_compose_variant_is_invalid() {
   assert_status 9
 }
 test_every_test_runs_in_exactly_one_part_of_ci() {
+  # init.test.sh is run as root.
+  printf '#!/usr/bin/env bash\nexec "$@"\n' > "$SANDBOX/bin/sudo"
+  chmod +x "$SANDBOX/bin/sudo"
   local name part seen
-  for name in security-update backup-image setup another; do
+  for name in security-update merged-updates backup-image setup init another; do
     printf 'echo "ran %s"\n' "$name" > "tests/$name.test.sh"
   done
-  for name in security-update backup-image setup another example; do
+  for name in security-update merged-updates backup-image setup init another example; do
     seen=0
-    for part in host setup containers images; do
+    for part in $(sed -n 's/^ *part: \[\(.*\)\]$/\1/p' "$REPO/.github/workflows/ci.yml" | tr -d ,); do
       OUTPUT="$(bash scripts/check.sh ci "$part" 2>&1)"; STATUS=$?
       assert_status 0
       [[ "$OUTPUT" != *"== $name: exit 0"* ]] || seen=$((seen + 1))
