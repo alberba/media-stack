@@ -9,14 +9,15 @@ case "$MODE" in
   *) echo 'Usage: scripts/check.sh [fast|ci|integration|release] [part]' >&2; exit 1 ;;
 esac
 # `ci` can be split between machines; without a part, one runs everything. Each part lists
-# its tests, grouped so that they take about as long; any test not listed is in `host`.
+# its tests, grouped so that they take about as long. Keep CI at five machines: GitHub
+# starts those at once and makes any more wait longer than they save. Any test
+# not listed is in `host`.
 declare -A PART_TESTS=(
   [host]=""
   [setup]="setup"
   [init]="init template"
   [deploy]="merged-updates hooks tdarr-plugin transcode-policy syncplay"
-  [security]="security-update wire-fixture"
-  [images]="backup-image gluetun-control vpn-providers"
+  [images]="backup-image gluetun-control vpn-providers wire-fixture security-update"
 )
 PART="${2:-all}"
 if [ "$PART" != all ] && { [ "$MODE" != ci ] || [ -z "${PART_TESTS[$PART]+set}" ]; }; then
@@ -67,7 +68,7 @@ compose() { docker compose --project-directory "$REPO" --env-file "$WORK/instanc
 # printed whole when it ends; the first failure's exit status is the one reported.
 # Container tests mostly wait, so those parts start everything at once.
 case "$PART" in
-  deploy|security|images) DEFAULT_JOBS=$(($(nproc) * 3)) ;;
+  deploy|images) DEFAULT_JOBS=$(($(nproc) * 3)) ;;
   *) DEFAULT_JOBS="$(nproc)" ;;
 esac
 TASK_JOBS="${TASK_JOBS:-$DEFAULT_JOBS}"
