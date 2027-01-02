@@ -29,19 +29,21 @@ Turning an option `off` does not uninstall anything; remove it by hand as below.
 ### Theme: Abyss
 
 [Abyss](https://github.com/AumGupta/abyss-jellyfin) is a dark theme loaded as custom CSS.
-The Wiring pins a release (`ABYSS_VERSION` in `stacks/wire/wire/extras.py`, bumped by
-Renovate); use the same tag here instead of `main`.
+The Wiring pins a commit (`ABYSS_VERSION` in `stacks/wire/wire/extras.py`), because
+v1.2.3, the latest release, predates the fixes for Jellyfin 12.1. Renovate does not bump
+it: go back to a release tag once there is a newer one. Use the same commit here instead
+of `main`.
 
 1. Dashboard > General > **Custom CSS code**:
 
    ```css
-   @import url('https://cdn.jsdelivr.net/gh/AumGupta/abyss-jellyfin@v1.2.3/abyss.css');
+   @import url('https://cdn.jsdelivr.net/gh/AumGupta/abyss-jellyfin@c655780b4acd6b0bee3c61917bac314af02a4b9f/abyss.css');
    ```
 
 2. Settings > Display: **Theme** Dark. Settings > Home: Continue Watching, Next Up,
    My Media, Recently Added. These are per user.
 3. Spotlight (home banner): copy `spotlight-loader.js`, `spotlight.html` and
-   `spotlight.css` from the release's `scripts/spotlight/` into
+   `spotlight.css` from that commit's `scripts/spotlight/` into
    `APPDATA_ROOT/jellyfin/ui` (mounted as `jellyfin-web/ui`), install **JavaScript
    Injector** (below) and add a script that appends
    `<script src="ui/spotlight-loader.js" data-abyss-spotlight>` to the page.
