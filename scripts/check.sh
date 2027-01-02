@@ -9,9 +9,9 @@ case "$MODE" in
   *) echo 'Usage: scripts/check.sh [fast|ci|integration|release] [part]' >&2; exit 1 ;;
 esac
 # `ci` can be split between machines; without a part, one runs everything. Each part lists
-# its tests, grouped so that they take about as long. Keep CI at five machines: GitHub
-# starts those at once and makes any more wait longer than they save. Any test
-# not listed is in `host`.
+# its tests, grouped so that they take about as long. Avoid adding parts: GitHub
+# now and then takes 15 s to start a machine, and each one more makes that likelier. Any
+# test not listed is in `host`.
 declare -A PART_TESTS=(
   [host]=""
   [setup]="setup"

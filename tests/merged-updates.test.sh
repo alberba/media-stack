@@ -165,7 +165,7 @@ ENTRYPOINT ["/entry.sh"]
   self.target=copy.deepcopy(self.model)
   self.target['services']['app']['image']=self.images['good'];(self.root/'compose.yaml').write_text(json.dumps(self.target));self.git('add','.');self.git('commit','-qm','major app upgrade');self.git('tag','v2.0.0')
   self.target['services']['app']['image']=self.images['bad'];(self.root/'compose.yaml').write_text(json.dumps(self.target));self.git('add','.');self.git('commit','-qm','failed app upgrade');self.git('tag','v3.0.0');self.git('checkout','-q','v1.0.0')
-  self.up=m.Deployment(self.root);self.up.timeout=60;self.up.poll=.2
+  self.up=m.Deployment(self.root);self.up.timeout=60;self.up.poll=.5
   self.up.host.stable=.1
   m.updater.atomic_json(self.up.installed,{'release':'v1.0.0','commit':self.old})
   # The Operator's Telegram settings are present: no deployment may use them.
@@ -222,7 +222,7 @@ ENTRYPOINT ["/entry.sh"]
   self.assertEqual(self.up.host.container('app')['Id'],old)
   self.assertEqual(self.up.host.container('other')['Id'],self.other)
  def test_instance_only_release_does_not_restart_apps_server(self):
-  apps=m.Deployment(self.root,True);apps.timeout=60;apps.poll=.2
+  apps=m.Deployment(self.root,True);apps.timeout=60;apps.poll=.5
   apps.compose('up','-d');self.addCleanup(apps.compose,'down','--remove-orphans');apps.check(['app'])
   old=apps.host.container('app')['Id']
   m.updater.atomic_json(apps.installed,{'release':'v1.0.0','commit':self.old})
