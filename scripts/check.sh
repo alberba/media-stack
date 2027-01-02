@@ -14,8 +14,8 @@ case "$MODE:$PART" in
   *:all|ci:host|ci:setup|ci:containers|ci:images) ;;
   *) echo "Unknown part for $MODE: $PART" >&2; exit 1 ;;
 esac
-# Any test not listed here belongs to `host`. These run the scripts hundreds of times (CPU).
-SETUP_TESTS=" setup init "
+# Any test not listed here belongs to `host`. This one runs the wizard dozens of times (CPU).
+SETUP_TESTS=" setup "
 # These start many small containers and mostly wait for them.
 CONTAINER_TESTS=" security-update merged-updates hooks tdarr-plugin transcode-policy syncplay "
 # These download or build large images, which stalls every other container on the machine.

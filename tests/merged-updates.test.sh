@@ -262,5 +262,5 @@ ENTRYPOINT ["/entry.sh"]
    with self.assertRaises(BlockingIOError):self.up.run()
   self.assertEqual(self.git('rev-parse','HEAD'),self.old)
 
-parallel_unittest.main(Deployment,workers=6)
+parallel_unittest.main(Deployment,workers=10)
 PY
