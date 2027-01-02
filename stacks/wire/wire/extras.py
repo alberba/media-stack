@@ -7,7 +7,7 @@ folder of the App data mounted at jellyfin-web/ui, and its loader is added by th
 JavaScript Injector plugin, so image updates keep all of it.
 
 Only what is missing is added (ADR-0002). The one exception is the Abyss block this
-module writes into the custom CSS, which follows ABYSS_VERSION when Renovate bumps it.
+module writes into the custom CSS, which follows ABYSS_VERSION when it changes.
 """
 
 import os
@@ -18,8 +18,10 @@ import urllib.request
 
 from .api import Client
 
-# renovate: datasource=github-releases depName=AumGupta/abyss-jellyfin
-ABYSS_VERSION = "v1.2.3"
+# A commit, because v1.2.3 (the latest release) predates the fixes for Jellyfin 12.1.
+# Renovate does not follow it. Once a newer release exists, pin its tag and put back:
+#   renovate: datasource=github-releases depName=AumGupta/abyss-jellyfin
+ABYSS_VERSION = "c655780b4acd6b0bee3c61917bac314af02a4b9f"
 ABYSS_CDN = "https://cdn.jsdelivr.net/gh/AumGupta/abyss-jellyfin@{version}/{path}"
 SPOTLIGHT_FILES = ["spotlight-loader.js", "spotlight.html", "spotlight.css"]
 CSS_START, CSS_END = "/* ABYSS THEME START */", "/* ABYSS THEME END */"
